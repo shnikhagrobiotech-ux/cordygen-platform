@@ -1,2 +1,7 @@
 import { defineConfig } from '@playwright/test';
-export default defineConfig({ testDir: '.', use: { baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:3000' } });
+export default defineConfig({
+  testDir: '.',
+  outputDir: '../../test-results',
+  reporter: [['list'], ['html', { outputFolder: '../../playwright-report', open: 'never' }]],
+  use: { baseURL: process.env.E2E_BASE_URL ?? 'http://localhost:3000' },
+});

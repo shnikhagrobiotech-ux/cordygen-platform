@@ -12,7 +12,7 @@ class PostgresIntegrationTest extends TestCase
         $version = DB::selectOne('select version() as v')->v;
         $this->assertStringContainsString('PostgreSQL 18', $version);
         DB::statement('create table if not exists m11_probe (id serial primary key, marker text)');
-        DB::table('m11_probe')->insert(['marker' => 'ci-persistence-probe']);
-        $this->assertSame('ci-persistence-probe', DB::table('m11_probe')->latest('id')->value('marker'));
+        DB::table('m11_probe')->insert(['marker' => env('CI_MARKER', 'ci-persistence-probe')]);
+        $this->assertSame(env('CI_MARKER', 'ci-persistence-probe'), DB::table('m11_probe')->latest('id')->value('marker'));
     }
 }
