@@ -19,21 +19,23 @@ services:
   mailpit:
     image: axllent/mailpit:latest
     ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
+  minio-init:
+    image: minio/mc:latest
+    depends_on: [minio]
+    entrypoint: >
+      /bin/sh -c "until mc alias set local http://minio:9000 minio-local minio-local-secret; do sleep 2; done; mc mb --ignore-existing local/cordygen-local; echo bucket-ready"
   backend:
     build: { context: ., dockerfile: infrastructure/docker/backend.Dockerfile }
     env_file: [.env]
-    volumes: [./apps/backend:/var/www/html]
     depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
   queue:
     build: { context: ., dockerfile: infrastructure/docker/backend.Dockerfile }
     env_file: [.env]
-    volumes: [./apps/backend:/var/www/html]
     command: php artisan queue:work --tries=3 --timeout=90
     depends_on: [backend]
   scheduler:
     build: { context: ., dockerfile: infrastructure/docker/backend.Dockerfile }
     env_file: [.env]
-    volumes: [./apps/backend:/var/www/html]
     command: php artisan schedule:work
     depends_on: [backend]
   storefront:
