@@ -10,6 +10,7 @@ node scripts/validate-env.mjs
 docker compose up -d --build
 echo "Waiting for backend..."
 for i in $(seq 1 40); do curl -fs http://localhost:8000/api/v1/health >/dev/null 2>&1 && break || sleep 5; done
+docker compose exec -T backend php artisan tinker --execute="try { (new Aws\S3\S3Client(['version'=>'latest','region'=>env('AWS_DEFAULT_REGION'),'endpoint'=>env('AWS_ENDPOINT'),'use_path_style_endpoint'=>true,'credentials'=>['key'=>env('AWS_ACCESS_KEY_ID'),'secret'=>env('AWS_SECRET_ACCESS_KEY')]]))->createBucket(['Bucket'=>env('AWS_BUCKET')]); echo 'bucket-created'; } catch (Throwable \$e) { echo 'bucket:'.\$e->getMessage(); }"
 docker compose exec -T backend php artisan migrate --force
 docker compose exec -T backend php artisan db:seed --force || true
-echo "Storefront http://localhost:3000 | Customer http://localhost:3001 | Backend http://localhost:8000/api/v1/health | Mailpit http://localhost:8025 | MinIO http://localhost:9001"
+echo "Storefront http://localhost:3000 | Customer http://localhost:3001 | Backend http://localhost:8000/api/v1/health | Mailpit http://localhost:8025 | S3 http://localhost:8333"

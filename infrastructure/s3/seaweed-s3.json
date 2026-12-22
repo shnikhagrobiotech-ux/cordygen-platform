@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "cordygen-local",
+      "credentials": [{ "accessKey": "cordygen-local", "secretKey": "cordygen-local-secret" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

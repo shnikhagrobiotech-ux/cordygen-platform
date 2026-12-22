@@ -18,7 +18,7 @@ Prerequisites: Docker + Compose, Node 24 LTS.
 make setup        # or: bash scripts/setup.sh
 ```
 Local URLs: storefront http://localhost:3000 · customer http://localhost:3001 ·
-backend health http://localhost:8000/api/v1/health · Mailpit http://localhost:8025 · MinIO console http://localhost:9001
+backend health http://localhost:8000/api/v1/health · Mailpit http://localhost:8025 · S3 (SeaweedFS) http://localhost:8333
 
 ## Hard rules
 - Local/sandbox/mock only. No live payment, shipping, WhatsApp or email credentials.
