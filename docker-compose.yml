@@ -1,0 +1,54 @@
+name: cordygen-platform
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    environment: { POSTGRES_DB: cordygen, POSTGRES_USER: cordygen, POSTGRES_PASSWORD: local-only-change-me }
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U cordygen"], interval: 5s, timeout: 3s, retries: 10 }
+  redis:
+    image: redis:8-alpine
+    ports: ["127.0.0.1:6379:6379"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 10 }
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment: { MINIO_ROOT_USER: minio-local, MINIO_ROOT_PASSWORD: minio-local-secret }
+    ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
+    volumes: [minio-data:/data]
+  mailpit:
+    image: axllent/mailpit:latest
+    ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
+  backend:
+    build: { context: ., dockerfile: infrastructure/docker/backend.Dockerfile }
+    env_file: [.env]
+    volumes: [./apps/backend:/var/www/html]
+    depends_on: { postgres: { condition: service_healthy }, redis: { condition: service_healthy } }
+  queue:
+    build: { context: ., dockerfile: infrastructure/docker/backend.Dockerfile }
+    env_file: [.env]
+    volumes: [./apps/backend:/var/www/html]
+    command: php artisan queue:work --tries=3 --timeout=90
+    depends_on: [backend]
+  scheduler:
+    build: { context: ., dockerfile: infrastructure/docker/backend.Dockerfile }
+    env_file: [.env]
+    volumes: [./apps/backend:/var/www/html]
+    command: php artisan schedule:work
+    depends_on: [backend]
+  storefront:
+    build: { context: ., dockerfile: infrastructure/docker/next.Dockerfile, args: { APP: storefront, PORT: "3000" } }
+    environment: { BACKEND_URL: http://backend:8000, NEXT_PUBLIC_APP_ENV: local }
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [backend]
+  customer:
+    build: { context: ., dockerfile: infrastructure/docker/next.Dockerfile, args: { APP: customer, PORT: "3001" } }
+    environment: { BACKEND_URL: http://backend:8000, NEXT_PUBLIC_APP_ENV: local }
+    ports: ["127.0.0.1:3001:3001"]
+    depends_on: [backend]
+  nginx:
+    image: nginx:1.29-alpine
+    ports: ["127.0.0.1:8080:80"]
+    volumes: [./infrastructure/nginx/local.conf:/etc/nginx/conf.d/default.conf:ro]
+    depends_on: [storefront, customer, backend]
+volumes: { postgres-data: {}, minio-data: {} }

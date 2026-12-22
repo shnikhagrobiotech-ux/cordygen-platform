@@ -1,0 +1,23 @@
+{
+  "name": "cordygen-platform",
+  "private": true,
+  "version": "0.1.0",
+  "engines": {
+    "node": ">=24 <25",
+    "npm": ">=10"
+  },
+  "workspaces": [
+    "apps/storefront",
+    "apps/customer",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:storefront": "npm run dev -w @cordygen/storefront",
+    "dev:customer": "npm run dev -w @cordygen/customer",
+    "build": "npm run build -w @cordygen/storefront && npm run build -w @cordygen/customer",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "validate-env": "node scripts/validate-env.mjs",
+    "test:e2e": "playwright test -c tests/e2e/playwright.config.ts"
+  }
+}

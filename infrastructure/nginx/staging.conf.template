@@ -1,0 +1,8 @@
+# TEMPLATE ONLY — not deployed. Staging must be access-protected and noindexed.
+server {
+  listen 80;
+  auth_basic "Cordygen staging";
+  auth_basic_user_file /etc/nginx/.htpasswd;
+  add_header X-Robots-Tag "noindex, nofollow" always;
+  location / { proxy_pass http://storefront:3000; proxy_set_header Host $host; }
+}
