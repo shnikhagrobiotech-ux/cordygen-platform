@@ -18,3 +18,4 @@ playwright-report/
 *.sqlite
 *.sqlite3
 apps/backend/database/*.sqlite
+apps/backend/cordygen

@@ -18,4 +18,6 @@ final class MockIntegrations
     { self::guard(); return ['mock' => true, 'provider' => 'whatsapp', 'to' => $to, 'template' => $template, 'status' => 'queued_mock']; }
     public static function otp(string $destination): array
     { self::guard(); return ['mock' => true, 'destination' => $destination, 'code' => '000000', 'note' => 'local sandbox only']; }
+    public static function verifyOtp(string $destination, string $code): bool
+    { self::guard(); return $code === '000000'; }
 }
