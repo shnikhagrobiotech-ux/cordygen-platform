@@ -11,7 +11,7 @@ services:
     ports: ["127.0.0.1:6379:6379"]
     healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 10 }
   minio:
-    image: minio/minio:latest
+    image: quay.io/minio/minio:latest
     command: server /data --console-address ":9001"
     environment: { MINIO_ROOT_USER: minio-local, MINIO_ROOT_PASSWORD: minio-local-secret }
     ports: ["127.0.0.1:9000:9000", "127.0.0.1:9001:9001"]
@@ -20,7 +20,7 @@ services:
     image: axllent/mailpit:latest
     ports: ["127.0.0.1:1025:1025", "127.0.0.1:8025:8025"]
   minio-init:
-    image: minio/mc:latest
+    image: quay.io/minio/mc:latest
     depends_on: [minio]
     entrypoint: >
       /bin/sh -c "until mc alias set local http://minio:9000 minio-local minio-local-secret; do sleep 2; done; mc mb --ignore-existing local/cordygen-local; echo bucket-ready"
