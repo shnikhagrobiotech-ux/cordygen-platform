@@ -1,0 +1,77 @@
+name: CI
+on: { push: { branches: [main, development, 'feature/**'] }, pull_request: {} }
+jobs:
+  js:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: node scripts/validate-env.mjs
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run build
+      - run: npm audit --audit-level=high
+  php:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: apps/backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.4', extensions: pdo_pgsql, redis, bcmath, intl, zip }
+      - run: composer install --no-interaction --prefer-dist
+      - run: cp .env.example .env && php artisan key:generate
+      - run: php artisan test
+      - run: composer audit
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env && docker compose config -q
+  docker-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secret scan (tracked files)
+        run: |
+          if git grep -nE '(sk_live|rzp_live|AKIA[0-9A-Z]{16}|-----BEGIN [A-Z ]*PRIVATE KEY)' -- . ':!*.lock' ':!.github/workflows/ci.yml'; then echo 'SECRET FOUND'; exit 1; fi
+          echo 'secret scan clean'
+      - name: Excluded artifacts check
+        run: |
+          bad=$(git ls-files | grep -E '(^|/)\.env$|\.sqlite3?$|node_modules/|(^|/)vendor/|\.next/' || true)
+          if [ -n "$bad" ]; then echo "excluded files tracked: $bad"; exit 1; fi
+          echo 'exclusions clean'
+      - name: Clean installation (one-command setup)
+        run: bash scripts/setup.sh
+      - name: Wait for health endpoints
+        run: |
+          for i in $(seq 1 30); do curl -fs http://localhost:8000/api/v1/health && break || sleep 5; done
+          curl -fs http://localhost:8000/api/v1/health
+          curl -fs http://localhost:3000/api/health
+          curl -fs http://localhost:3001/api/health
+          curl -fs http://localhost:3000/ | grep -i 'Cordygen Storefront'
+          curl -fs http://localhost:3001/ | grep -i 'Cordygen Customer'
+      - name: PostgreSQL / Redis / MinIO / Mailpit verification
+        run: |
+          docker compose exec -T postgres psql -U cordygen -d cordygen -c 'select version();'
+          docker compose exec -T redis redis-cli ping
+          curl -fs http://localhost:9000/minio/health/live
+          curl -fs http://localhost:8025/api/v1/info
+      - name: Queue worker + scheduler + storage + mail (real services)
+        run: |
+          docker compose exec -T backend php artisan tinker --execute="App\Jobs\HealthPingJob::dispatch(); echo 'dispatched';"
+          sleep 5
+          docker compose exec -T backend sh -c 'cat storage/logs/queue-test.log'
+          docker compose ps scheduler
+          docker compose exec -T backend php artisan tinker --execute="Illuminate\Support\Facades\Storage::put('health/ci.txt','ok'); echo Illuminate\Support\Facades\Storage::get('health/ci.txt');"
+          docker compose exec -T backend php artisan tinker --execute="Illuminate\Support\Facades\Mail::raw('ci sandbox', fn(\$m)=>\$m->to('ci@example.test')->subject('M1.1 CI')); echo 'mail-sent';"
+          curl -fs 'http://localhost:8025/api/v1/search?query=M1.1' | head -c 300
+      - name: Backend tests against PostgreSQL
+        run: docker compose exec -T backend php artisan test
+      - name: Setup idempotency (second run)
+        run: bash scripts/setup.sh && curl -fs http://localhost:8000/api/v1/health
+      - name: Compose logs on failure
+        if: failure()
+        run: docker compose ps && docker compose logs --tail=100
